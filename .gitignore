@@ -1,0 +1,15 @@
+# 本地凭据与环境配置
+/credentials.md
+/credentials/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# 本地运行数据、私聊导出、数据库备份和非公开模型资产
+/data/
+/backups/
+/exports/
+/assets/private/
+*.dump
