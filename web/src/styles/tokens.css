@@ -1,0 +1,101 @@
+/* ==========================================================================
+   Dual-Aesthetic Design System:
+   1. Companion Workspace (/): Claude Warm Minimalism + Apple Liquid Glass
+   2. Admin Studio (/admin):   Linear Precision Dark Mode
+   ========================================================================== */
+
+:root {
+  /* Companion Warm Daylight Palette */
+  --w-bg-canvas: #F7F5F0;
+  --w-bg-sidebar: #EFECE5;
+  --w-bg-drawer: #F4F1EA;
+  --w-bg-card: #FFFFFF;
+  --w-bg-glass: rgba(249, 247, 242, 0.80);
+  --w-bg-glass-strong: rgba(255, 255, 255, 0.86);
+  --w-bg-hover: rgba(28, 25, 23, 0.045);
+  --w-bg-active: #FFFFFF;
+
+  --w-text-primary: #1C1917;
+  --w-text-secondary: #57534E;
+  --w-text-muted: #8A847C;
+  --w-border-subtle: rgba(28, 25, 23, 0.075);
+  --w-border-strong: rgba(28, 25, 23, 0.13);
+
+  /* Warm Terracotta / Sage Accents (Zero cheap AI purple-blue gradients!) */
+  --w-accent: #C26444;
+  --w-accent-soft: rgba(194, 100, 68, 0.11);
+  --w-user-bubble-bg: #292524;
+  --w-user-bubble-fg: #FAF8F5;
+  --w-asst-bubble-bg: #FFFFFF;
+  --w-asst-bubble-fg: #1C1917;
+  --w-online-green: #16A34A;
+
+  /* Linear Precision Dark Palette (Admin Studio) */
+  --d-bg-root: #0A0B0D;
+  --d-bg-sidebar: #0F1115;
+  --d-bg-panel: #13161B;
+  --d-bg-elevated: #1A1E25;
+  --d-bg-hover: rgba(255, 255, 255, 0.05);
+  --d-border: rgba(255, 255, 255, 0.075);
+  --d-border-bright: rgba(255, 255, 255, 0.14);
+  --d-text-primary: #F3F4F6;
+  --d-text-secondary: #9CA3AF;
+  --d-text-muted: #6B7280;
+  --d-emerald: #10B981;
+  --d-amber: #F59E0B;
+  --d-coral: #EF4444;
+  --d-blue: #38BDF8;
+
+  /* Typography */
+  --font-sans: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei UI", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Code", "Consolas", monospace;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  width: 100%;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+button,
+input,
+textarea,
+select {
+  font-family: inherit;
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(120, 113, 108, 0.22);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(120, 113, 108, 0.38);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+  font-family: var(--font-mono);
+}

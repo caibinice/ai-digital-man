@@ -1,0 +1,33 @@
+[project]
+name = "ai-digital-man-server"
+version = "0.1.0"
+description = "AI Digital Human Companion Agent Backend (Lin Zhixia)"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn>=0.32.0",
+    "sqlalchemy[asyncio]>=2.0.36",
+    "alembic>=1.14.0",
+    "psycopg[binary]>=3.2.0",
+    "pgvector>=0.3.6",
+    "aiosqlite>=0.20.0",
+    "argon2-cffi>=23.1.0",
+    "httpx>=0.28.0",
+    "pyyaml>=6.0.2",
+    "pydantic>=2.10.0",
+    "websockets>=13.1",
+    "langgraph>=1.2.25",
+    "asyncpg>=0.32.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3.0",
+    "pytest-asyncio>=0.25.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]

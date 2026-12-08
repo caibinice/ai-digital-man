@@ -1,0 +1,21 @@
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    container_name: ai-digital-man-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: adm
+      POSTGRES_PASSWORD: adm_local_dev_password
+      POSTGRES_DB: ai_digital_man
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - adm_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U adm -d ai_digital_man"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  adm_pgdata:

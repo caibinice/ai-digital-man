@@ -1,5 +1,6 @@
-# 本地凭据与环境配置
+# 本地凭据与环境配置（严禁提交）
 /credentials.md
+/credentials.*
 /credentials/
 .env
 .env.*
@@ -7,9 +8,53 @@
 *.pem
 *.key
 
-# 本地运行数据、私聊导出、数据库备份和非公开模型资产
+# 本地运行数据、临时文件、日志与数据库备份
 /data/
+/logs/
 /backups/
 /exports/
 /assets/private/
+/tmp/
+/temp/
+/scratch/
 *.dump
+*.db
+*.sqlite*
+*.log
+*.tmp
+*.bak
+*.swp
+
+# 测试文件与测试缓存（屏蔽测试代码与产物）
+server/tests/
+tests/
+test_*.py
+*_test.py
+*.test.ts
+*.spec.ts
+.pytest_cache/
+.coverage
+htmlcov/
+coverage/
+
+# Python / TypeScript / 前端编译与构建产物
+__pycache__/
+*.py[cod]
+*.so
+*.pyd
+*.egg-info/
+build/
+.venv/
+venv/
+.ruff_cache/
+.mypy_cache/
+node_modules/
+web/dist/
+dist/
+*.tsbuildinfo
+
+# 系统与编辑器文件
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

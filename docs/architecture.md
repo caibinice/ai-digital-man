@@ -86,9 +86,9 @@ flowchart TB
 | 表名 | 核心字段与唯一约束 | 用途与多角色隔离说明 |
 | :--- | :--- | :--- |
 | `agents` & `persona_versions` | `agents(id PK, display_name, persona_line, voice_profile_json, avatar_asset_json, qq_app_id UNIQUE, is_active)`<br/>`persona_versions(id, agent_id, version, soul_markdown, core_slice, examples_json, diary_slice, is_active)` | **一号一角色固定映射**：每个角色拥有独立 `personas/<agent_id>/SOUL.md`、独立音色/3D 资产与独立 QQ 机器人入口（`qq_app_id`），不在同一聊天框内中途变身换人 |
-| `accounts` | `id, username, display_name, timezone, quiet_hours_json, global_mute, created_at` | 内部统一用户主表；Web 端采用“角色好友列表”切换不同角色的独立聊天窗口 |
+| `accounts` & `auth_sessions` | `accounts(id, username UNIQUE, password_hash, role['admin'\|'member'], timezone, quiet_hours_json, global_mute)`<br/>`auth_sessions(id, account_id, token_hash UNIQUE, csrf_secret, expires_at, revoked_at)` | 注册登录与 30 天滑动续期 `HttpOnly` Cookie 免登；预置 `admin` 角色访问 `/admin` 管理中心 |
 | `channel_bindings` | `id, account_id, agent_id, platform('qq_official'\|'web'), app_id, external_user_id, is_active`；`(platform, app_id, external_user_id)` 唯一 | **入口固定认人**：QQ 机器人按 `app_id` 固定对应唯一 `agent_id`；谁收到的消息就由谁回，谁答应的提醒仍从谁的号发出 |
-| `threads` & `messages` | `threads(id, account_id, agent_id, channel, rolling_summary, summary_upto_seq)`<br/>`messages(id, thread_id, seq, role, content, emotion_tags, media_refs_json, client_msg_id, persona_version, created_at)` | 会话天然绑定 `(account_id, agent_id)`；切换角色即进入完全独立的对话空间 |
+| `conversations`, `turns` & `messages` | `conversations(id, account_id, agent_id, next_seq, rolling_summary)` **UNIQUE `(account_id, agent_id)`**<br/>`messages(id, conversation_id, turn_id, seq, role, source_channel, content_text, parts_json)` | **真人模拟单关系唯一对话框**：禁开多会话，同一用户与同一角色终身共享唯一连续对话流（按 `before_seq` 游标分页） |
 
 ### 3.2 五层认知与双重防串戏记忆层（防跨用户 + 防跨角色破次元壁）
 
@@ -96,32 +96,33 @@ flowchart TB
 | :--- | :--- | :--- |
 | `agent_inner_state` | `agent_id(PK), activity, mood, energy(0-100), public_curiosities_json, updated_at` | 每个角色各自独立的作息、心情与公共好奇心演化，不同角色过着完全平行的生活 |
 | `agent_diaries` | `id, agent_id, account_id(可空), visibility('public'\|'private'), entry_type('surf'\|'post_chat'\|'reflection'), topic, source_urls_json, objective_notes, subjective_take, embedding(vector), created_at` | **双重隔离约束**：读取时强制限定 `agent_id = :aid AND (visibility = 'public' OR account_id = :uid)`——既听不到别人的私事，也听不到另一位角色的日记 |
-| `relationship_states` | `(account_id, agent_id)` 联合主键，`familiarity(0-100), stage('acquaintance'\|'friend'\|'confidant'), proactive_enabled(默认 true), light_care_enabled(默认 true), shared_jokes_json, portrait_reflection, unanswered_proactive_count, last_user_msg_at, last_proactive_at` | **按“用户 × 角色”独立维护关系**：包含独立熟悉度、深层印象，以及按角色独立的**主动联系开关**与**晚间轻关怀开关（`light_care_enabled`）** |
+| `relationship_states` | `(account_id, agent_id)` 联合主键，`familiarity(0-100), stage('acquaintance'\|'friend'\|'confidant'), proactive_enabled(默认 true), light_care_enabled(默认 true), mute_note(可空), shared_jokes_json, portrait_reflection, unanswered_proactive_count, last_user_msg_at, last_proactive_at` | **按“用户 × 角色”独立维护关系**：包含独立熟悉度、深层印象、主动开关与晚间轻关怀开关；`mute_note` 记录被喊停原因（如“用户说忙，正假装自闭”），支撑恢复对话时的俏皮接话 |
 | `pending_hooks` | `id, account_id, agent_id, source_msg_id, kind('explicit_reminder'\|'light_care'\|'unfinished_topic'), summary, due_at, expires_at, status('pending'\|'done'\|'cancelled'\|'expired')` | 严格绑定 `(account_id, agent_id)`；跟角色 A 提过的日程，角色 B 绝不知情也不会越界回访 |
-| `memory_facts` | `id, account_id(可空), agent_id, scope('SELF_LORE'\|'SELF_DISCOVERY'\|'USER_FACT'\|'SHARED_EPISODE'), subject, predicate, value, confidence, source_msg_id, valid_from, valid_to, status('active'\|'corrected'\|'retracted'), supersedes_id, search_terms, embedding(vector)` | **同库严格逻辑隔离**：查询条件固定为 `agent_id = :aid AND (account_id = :uid OR (account_id IS NULL AND scope IN ('SELF_LORE', 'SELF_DISCOVERY')))`——既读得到该角色自己的公开设定/见闻，又与别人的私事及其他角色的记忆完全隔绝 |
+| `memory_facts` | `id, account_id(可空), agent_id, scope('SELF_LORE'\|'SELF_DISCOVERY'\|'USER_FACT'\|'SHARED_EPISODE'), subject, predicate, value, confidence, source_msg_id(可空), source_diary_id(可空), valid_from, valid_to, status('active'\|'corrected'\|'retracted'), supersedes_id, search_terms, embedding(vector)` | **同库严格逻辑隔离**：查询条件固定为 `agent_id = :aid AND (account_id = :uid OR (account_id IS NULL AND scope IN ('SELF_LORE', 'SELF_DISCOVERY')))`；聊天抽取回指 `source_msg_id`，公开冲浪沉淀新知回指 `source_diary_id` |
 | `memory_edges` | `id, account_id, agent_id, src_entity, relation, dst_entity, valid_from, valid_to, source_fact_id` | 同样严格限定在 `(account_id, agent_id)` 作用域内 |
 
 ### 3.3 后台调度与可靠投递层
 
 | 表名 | 核心字段与唯一约束 | 可靠性保障 |
 | :--- | :--- | :--- |
-| `scheduled_jobs` | `id, job_key(唯一), agent_id, account_id(可空), job_type('extract_turn'\|'public_surf'\|'post_chat_curiosity'\|'check_hooks'\|'nightly_reflect'), payload_json, due_at, lease_owner, lease_until, attempts, status` | **任务排队即锁定 `agent_id`**：知夏接下的私查或提醒任务始终归知夏执行，不受用户同时与另一角色聊天影响 |
+| `scheduled_jobs` | `id, job_key(活跃唯一), agent_id, account_id(可空), job_type('extract_turn'\|'public_surf'\|'post_chat_curiosity'\|'check_hooks'\|'nightly_reflect'), payload_json, due_at, lease_owner, lease_until, attempts, status` | **任务排队即锁定 `agent_id`**；对 `job_key` 仅在 `status IN ('pending','running')` 上建部分唯一索引，使同一会话当次热聊防抖合并、完成后下周聊新话题可再次创建 |
 | `outbox_deliveries` | `id, dedupe_key(唯一), account_id, agent_id, channel_binding_id(可空), reason_tag('surf_share'\|'light_care'\|'explicit_reminder'), source_ids_json, channel, content_text, status('inbox_only'\|'pending'\|'accepted'\|'unknown'\|'suppressed'\|'cancelled'), error_code, created_at` | 明确绑定目标 `agent_id` 与具体 `channel_binding_id`（发往对应角色的 QQ 绑定）；超时记 `unknown` 绝不盲目重发 |
 
 ---
 
 ## 4. 关键接口与 QQ 官方机器人适配规则
 
-### 4.1 Web 核心接口
-- `POST /api/v1/threads/{id}/turns`：提交本轮输入（支持幂等 `client_msg_id`），返回 `turn_id` 并通过 `GET /api/v1/turns/{id}/stream`（SSE）流式推送文本块与角色状态变化；支持 `POST /api/v1/turns/{id}/cancel` 显式打断。
-- `GET / PATCH / DELETE /api/v1/memories`：用户随时查看命中的记忆卡片及原话依据，支持一键纠正说法或彻底遗忘（同步屏蔽召回并清理关联私密摘要/待办话茬）。
-- `GET /api/v1/diaries` & `GET /api/v1/inbox`：查看角色的公开冲浪随笔、站内主动留言及联系偏好开关（免打扰时段、一键暂停主动联系）。
+### 4.1 Web 核心接口（完整路由详见 [M1 实现规格书](m1-implementation-spec.md)）
+- `POST /api/v1/auth/register|login|logout` & `GET /api/v1/auth/me`：注册登录、30 天 `HttpOnly` Cookie 免登自检与 CSRF 令牌获取。
+- `GET /api/v1/conversations/{agent_id}/messages` & `POST /api/v1/conversations/{agent_id}/turns`：按角色定位唯一连续对话框（无多会话 ID），提交输入并通过 `GET /api/v1/turns/{id}/stream`（SSE）流式推送分气泡事件与角色状态；支持 `POST /api/v1/turns/{id}/cancel` 打断。
+- `GET / PATCH / DELETE /api/v1/memories`：查看记忆卡片及原话依据，支持一键纠正或彻底遗忘；`/api/v1/admin/*` 专供管理员查看 Turn 上下文透视镜、SOUL 切片预览与全局熔断开关。
 
 ### 4.2 QQ 官方单聊（`bot.q.qq.com`）工程适配
 1. **接入范围清晰**：个人实名开发者可在 QQ 开放平台配置最多 **20 个内部体验 QQ 号**直接单聊与收主动消息（满足自己与朋友日常使用）；未来如需向全网陌生人公开推广，再升级企业主体。支持本地 WebSocket 沙箱调试与云端 `POST /api/webhooks/qq`（`Ed25519` 签名校验）双模式。
-2. **单气泡与外链降级策略**：
-   - 单聊被动回复受“60 分钟内最多 4 次”约束，且用户可在客户端关闭主动消息。因此 QQ 通道默认将单轮回答整合成 **1 个自然完整的口语气泡**。
-   - 主动分享默认生成**脱离外部链接也能完整读懂的口语内容**（带标题或关键词，完整原链接留存 Web 站内动态箱）。仅当接口明确返回 `304003 URL_NOT_ALLOWED` 时才自动剥离 URL 补发一次纯文本；若请求网络超时，状态记为 `unknown`，绝不自动重发。
+2. **真人多气泡节奏、去书面标点后处理与外链/敏感词降级**：
+   - **支持“一会一句”多气泡连发（`||` 分段协议）**：单聊被动回复允许 60 分钟内最多 4 次回复。模型输出支持用 `||` 将回复拆成 **1～3 条短气泡**（代码强制封顶 ≤3 条以留足安全余量，携带递增 `msg_seq` 并间隔 `0.8s～1.5s` 模拟真人打字停顿）；离开回复窗口的后台主动消息则保持 **1 条精炼气泡**。
+   - **轻量网感后处理（IM Text Sanitizer）**：投递前代码自动清理大模型偶发残余的破折号 `——`（转为空格或短逗号）与普通多字短句末尾多余的句号 `。`（保留 `。。。` 省略感、问号、叹号与颜文字，以及单字冷淡 `哦。`）。
+   - **外链与俏皮口癖防吞兜底**：主动分享默认生成脱离外链也可读的口语内容；仅遇 `304003 URL_NOT_ALLOWED` 才剥离 URL 补发一次，若俏皮口头禅（如 `牛X` / `tm`）偶发触发平台内容拦截码，自动做温和同义词替换重试一次；网络超时记 `unknown` 绝不盲目重发。
 
 ---
 
